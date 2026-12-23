@@ -1,0 +1,175 @@
+{
+  "dataset": "BEIR SciFact",
+  "papers": 5183,
+  "train_questions": 809,
+  "test_questions": 300,
+  "papers_longer_than_the_model_reads": 455,
+  "chosen_on_train": {
+    "embedding_query_prefix": "",
+    "bm25_k1": 1.2,
+    "bm25_b": 0.4,
+    "rrf_k": 20,
+    "weight_vector": 1.0,
+    "weight_lexical": 0.5,
+    "enable_reranking": false
+  },
+  "tuning_ndcg@10_on_train": {
+    "question prefix": {
+      "without prefix": 0.7523845766091426,
+      "with prefix": 0.746881078571944
+    },
+    "bm25 k1, b": {
+      "0.6, 0.4": 0.6868501487854145,
+      "0.6, 0.75": 0.6836364166497937,
+      "0.6, 0.9": 0.6797128007245995,
+      "0.9, 0.4": 0.6929813091167786,
+      "0.9, 0.75": 0.6898789990997077,
+      "0.9, 0.9": 0.6886714353397658,
+      "1.2, 0.4": 0.6974565575668323,
+      "1.2, 0.75": 0.6956076263862965,
+      "1.2, 0.9": 0.6914568785101379,
+      "1.6, 0.4": 0.6917209932480101,
+      "1.6, 0.75": 0.6908128331052281,
+      "1.6, 0.9": 0.6877975372988246
+    },
+    "rrf k, keyword weight": {
+      "5, 0.25": 0.7607657188553227,
+      "5, 0.5": 0.7650322419502492,
+      "5, 0.75": 0.7621723445785471,
+      "5, 1.0": 0.7626748626808233,
+      "5, 1.5": 0.7537984425964507,
+      "10, 0.25": 0.7597783536488784,
+      "10, 0.5": 0.7635139199234852,
+      "10, 0.75": 0.7633532959137822,
+      "10, 1.0": 0.7602942141183814,
+      "10, 1.5": 0.7512207159498436,
+      "20, 0.25": 0.7602893556894298,
+      "20, 0.5": 0.7653506593047584,
+      "20, 0.75": 0.7607414820182994,
+      "20, 1.0": 0.756037631451888,
+      "20, 1.5": 0.7504560843322698,
+      "60, 0.25": 0.764463235672571,
+      "60, 0.5": 0.7609125115805057,
+      "60, 0.75": 0.7540619987425848,
+      "60, 1.0": 0.7526511025343738,
+      "60, 1.5": 0.7508566673779646
+    },
+    "re-ranker": {
+      "off": 0.7686204881081017,
+      "on": 0.7543375120435617
+    }
+  },
+  "test_results": [
+    {
+      "system": "First version: hybrid, all words must match",
+      "ndcg@10": 0.7194,
+      "recall@5": 0.7792,
+      "recall@10": 0.8352,
+      "mrr@10": 0.6875,
+      "questions_with_no_result": 0
+    },
+    {
+      "system": "Keywords only: all words must match",
+      "ndcg@10": 0.0724,
+      "recall@5": 0.0728,
+      "recall@10": 0.0728,
+      "mrr@10": 0.075,
+      "questions_with_no_result": 274
+    },
+    {
+      "system": "Keywords only: PostgreSQL ts_rank_cd",
+      "ndcg@10": 0.3285,
+      "recall@5": 0.4017,
+      "recall@10": 0.5006,
+      "mrr@10": 0.278,
+      "questions_with_no_result": 0
+    },
+    {
+      "system": "Keywords only: BM25 in SQL",
+      "ndcg@10": 0.6868,
+      "recall@5": 0.7646,
+      "recall@10": 0.8111,
+      "mrr@10": 0.6534,
+      "questions_with_no_result": 0
+    },
+    {
+      "system": "Vectors only",
+      "ndcg@10": 0.7203,
+      "recall@5": 0.7686,
+      "recall@10": 0.8452,
+      "mrr@10": 0.6847,
+      "questions_with_no_result": 0
+    },
+    {
+      "system": "Hybrid: vectors + BM25, equal weights",
+      "ndcg@10": 0.7295,
+      "recall@5": 0.7736,
+      "recall@10": 0.8512,
+      "mrr@10": 0.698,
+      "questions_with_no_result": 0
+    },
+    {
+      "system": "Hybrid: vectors + BM25, tuned",
+      "ndcg@10": 0.7339,
+      "recall@5": 0.7818,
+      "recall@10": 0.8746,
+      "mrr@10": 0.6953,
+      "questions_with_no_result": 0
+    },
+    {
+      "system": "First version: hybrid, all words must match, then re-ranked",
+      "ndcg@10": 0.705,
+      "recall@5": 0.7446,
+      "recall@10": 0.8279,
+      "mrr@10": 0.6752,
+      "questions_with_no_result": 0
+    },
+    {
+      "system": "Hybrid: vectors + BM25, tuned, then re-ranked",
+      "ndcg@10": 0.7078,
+      "recall@5": 0.7521,
+      "recall@10": 0.8446,
+      "mrr@10": 0.6723,
+      "questions_with_no_result": 0
+    }
+  ],
+  "ndcg_change_95%_range": {
+    "whole project: first version as it shipped -> now": {
+      "diff": 0.0289,
+      "low": 0.0059,
+      "high": 0.0527
+    },
+    "adding keywords: vectors only -> merged": {
+      "diff": 0.0137,
+      "low": -0.0029,
+      "high": 0.0305
+    },
+    "adding the re-ranker: merged -> re-ranked": {
+      "diff": -0.0261,
+      "low": -0.0504,
+      "high": -0.0027
+    }
+  },
+  "latency_ms": {
+    "vector, exact": {
+      "p50": 18.5,
+      "p95": 19.7
+    },
+    "vector, HNSW": {
+      "p50": 3.3,
+      "p95": 13.4
+    },
+    "keywords, BM25": {
+      "p50": 8.9,
+      "p95": 14.9
+    },
+    "embed the question": {
+      "p50": 4.6,
+      "p95": 8.0
+    },
+    "re-rank 15": {
+      "p50": 426.5,
+      "p95": 564.1
+    }
+  }
+}

@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "advanced-rag"
+version = "0.2.0"
+description = "Question answering over documents: hybrid search in PostgreSQL, re-ranking, cited answers, and measured quality."
+requires-python = ">=3.13"
+dependencies = [
+    "pymupdf>=2.2,<3.0",
+    "rapidocr-onnxruntime>=1.2.3,<2.0",
+    "trafilatura>=2.4.0,<3.0",
+    "beautifulsoup4>=4.15.0,<5.0",
+    "lxml>=6.2.1,<7.0",
+    "langchain-text-splitters>=1.2.0,<2.0",
+    "tokenizers>=0.20,<1.0",
+    "fastembed>=0.9.1,<1.0",
+    "psycopg[binary,pool]>=3.3.4,<4.0",
+    "pgvector>=0.5.1,<1.0",
+    "flashrank>=0.2.10,<1.0",
+    "google-genai>=3.7.0,<4.0",
+    "httpx2>=2.0,<3.0",
+    "pydantic>=2.14.4,<3.0",
+    "pydantic-settings>=2.16.4,<3.0",
+    "python-dotenv>=1.2.4,<2.0",
+    "fastapi>=0.168,<1.0",
+    "uvicorn>=0.58,<1.0",
+    "python-multipart>=0.0.37,<1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2.0,<10.0",
+    "httpx>=0.29,<1.0",
+]
+evals = [
+    "numpy>=2.0,<3.0",
+    "matplotlib>=3.11,<4.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

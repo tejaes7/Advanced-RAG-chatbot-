@@ -1,0 +1,63 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "papers_per_claim": 5,
+  "full pipeline": {
+    "answered": 40,
+    "planned": 40,
+    "right": 35,
+    "accuracy": 0.875,
+    "range_95": [
+      0.739,
+      0.945
+    ],
+    "confusion": {
+      "SUPPORT": {
+        "yes": 17,
+        "no": 1,
+        "not enough": 2
+      },
+      "CONTRADICT": {
+        "not enough": 2,
+        "no": 18
+      }
+    },
+    "expert_paper_was_in_the_results": 38,
+    "cited_an_expert_paper": 33
+  },
+  "right paper": {
+    "answered": 40,
+    "planned": 40,
+    "right": 34,
+    "accuracy": 0.85,
+    "range_95": [
+      0.709,
+      0.929
+    ],
+    "confusion": {
+      "SUPPORT": {
+        "yes": 17,
+        "not enough": 3
+      },
+      "CONTRADICT": {
+        "not enough": 3,
+        "no": 17
+      }
+    }
+  },
+  "no evidence": {
+    "answered": 20,
+    "planned": 20,
+    "right": 16,
+    "accuracy": 0.8,
+    "range_95": [
+      0.584,
+      0.919
+    ],
+    "confusion": {
+      "NONE": {
+        "not enough": 16,
+        "no": 4
+      }
+    }
+  }
+}

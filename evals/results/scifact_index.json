@@ -1,0 +1,41 @@
+{
+  "vectors": 5183,
+  "questions": 300,
+  "rows": [
+    {
+      "search": "exact (checks every paper)",
+      "recall@10": 1.0,
+      "p50_ms": 19.24
+    },
+    {
+      "search": "HNSW, ef_search=10",
+      "recall@10": 0.9357,
+      "p50_ms": 2.62
+    },
+    {
+      "search": "HNSW, ef_search=20",
+      "recall@10": 0.97,
+      "p50_ms": 2.69
+    },
+    {
+      "search": "HNSW, ef_search=40",
+      "recall@10": 0.991,
+      "p50_ms": 2.76
+    },
+    {
+      "search": "HNSW, ef_search=100",
+      "recall@10": 0.998,
+      "p50_ms": 2.99
+    },
+    {
+      "search": "HNSW, ef_search=200",
+      "recall@10": 0.9997,
+      "p50_ms": 3.41
+    },
+    {
+      "search": "HNSW, ef_search=400",
+      "recall@10": 1.0,
+      "p50_ms": 19.77
+    }
+  ]
+}
