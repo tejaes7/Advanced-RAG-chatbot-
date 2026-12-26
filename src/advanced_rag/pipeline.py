@@ -6,7 +6,7 @@ import hashlib
 import json
 import logging
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -130,13 +130,16 @@ class RAGPipeline:
         *,
         edition: str | None = None,
         source: str | None = None,
+        doc_ids: Sequence[str] | None = None,
     ) -> RAGResponse:
         """Split the question, search, re-rank if enabled, answer. Records the time per step."""
         timings: dict[str, float] = {}
         with _timed(timings, "decompose"):
             plan = self.decomposer.decompose(query)
         with _timed(timings, "retrieve"):
-            fused = self.retriever.retrieve(plan.subqueries, edition=edition, source=source)
+            fused = self.retriever.retrieve(
+                plan.subqueries, edition=edition, source=source, doc_ids=doc_ids
+            )
         if self.reranker is None:
             best = fused[: self.settings.top_k_context]
         else:

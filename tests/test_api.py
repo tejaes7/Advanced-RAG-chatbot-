@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from google.genai.errors import APIError
 
 from advanced_rag import api
-from advanced_rag.schemas import IngestResult, RAGResponse
+from advanced_rag.schemas import DocumentInfo, IngestResult, Passage, RAGResponse
 
 
 class FakePipeline:
@@ -23,7 +23,17 @@ class FakePipeline:
         self.files: list[tuple[str, str, bytes]] = []
         self.closed = False
         self.database_up = True
-        self.store = SimpleNamespace(pool=self, close=self._close)
+        self.store = SimpleNamespace(
+            pool=self,
+            close=self._close,
+            list_documents=lambda: [
+                DocumentInfo(doc_id="d1", source="notes.txt", edition="v1", doc_type="text", chunks=2)
+            ],
+            document_passages=lambda doc_id: (
+                [Passage(chunk_id="d1:0", chunk_index=0, text="hello")] if doc_id == "d1" else []
+            ),
+            delete_document=lambda doc_id: doc_id == "d1",
+        )
 
     def _close(self) -> None:
         self.closed = True
@@ -42,8 +52,11 @@ class FakePipeline:
         self.files.append((source_name, edition, data))
         return IngestResult(source=source_name, doc_id="d1", chunks=1)
 
-    def ask(self, question: str, *, edition: str | None, source: str | None) -> RAGResponse:
-        return RAGResponse(query=question, answer=f"edition={edition} source={source}")
+    def ask(
+        self, question: str, *, edition: str | None, source: str | None, doc_ids: list[str] | None
+    ) -> RAGResponse:
+        answer = f"edition={edition} source={source} doc_ids={doc_ids}"
+        return RAGResponse(query=question, answer=answer)
 
 
 @pytest.fixture
@@ -58,10 +71,32 @@ def client(fake: FakePipeline) -> Iterator[TestClient]:
     assert fake.closed, "the database pool must be closed at shutdown"
 
 
+def test_the_page_and_its_example_are_served(client: TestClient) -> None:
+    page = client.get("/")
+    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+    assert "default-src 'self'" in page.headers["content-security-policy"]
+    for file in ("style.css", "app.js", "icon.svg"):
+        assert f"/static/{file}" in page.text and client.get(f"/static/{file}").status_code == 200
+    # Text from documents and from the model must never be inserted as HTML.
+    script = client.get("/static/app.js").text
+    assert not any(way in script for way in ("innerHTML", "outerHTML", "insertAdjacentHTML"))
+    assert client.get("/example").text.startswith("# Advanced RAG")
+
+
+def test_documents_can_be_listed_read_and_removed(client: TestClient) -> None:
+    [listed] = client.get("/documents").json()
+    assert (listed["doc_id"], listed["source"], listed["chunks"]) == ("d1", "notes.txt", 2)
+    assert client.get("/documents/d1").json()[0]["text"] == "hello"
+    assert client.delete("/documents/d1").status_code == 204
+    assert client.get("/documents/other").status_code == 404
+    assert client.delete("/documents/other").status_code == 404
+
+
 def test_ask_passes_the_filters_on(client: TestClient) -> None:
-    reply = client.post("/ask", json={"question": "What is RRF?", "edition": "v2"})
+    body = {"question": "What is RRF?", "edition": "v2", "doc_ids": ["d1"]}
+    reply = client.post("/ask", json=body)
     assert reply.status_code == 200
-    assert reply.json()["answer"] == "edition=v2 source=None"
+    assert reply.json()["answer"] == "edition=v2 source=None doc_ids=['d1']"
 
 
 def test_a_busy_language_model_is_a_clear_error(client: TestClient, fake: FakePipeline) -> None:
@@ -74,8 +109,8 @@ def test_a_busy_language_model_is_a_clear_error(client: TestClient, fake: FakePi
     assert "Try again" in reply.json()["detail"] and "1234" not in reply.text
 
 
-@pytest.mark.parametrize("body", [{}, {"question": ""}, {"question": "x" * 1001}])
-def test_bad_questions_are_refused(client: TestClient, body: dict[str, str]) -> None:
+@pytest.mark.parametrize("body", [{}, {"question": ""}, {"question": "x" * 1001}, {"question": "ok then", "doc_ids": []}])
+def test_bad_questions_are_refused(client: TestClient, body: dict[str, object]) -> None:
     assert client.post("/ask", json=body).status_code == 422
 
 

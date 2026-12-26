@@ -6,6 +6,8 @@ Ask questions about your own documents and get answers with their sources.
 
 It searches by meaning and by exact words at the same time, merges the two lists, and has Gemini answer from the best five pieces only. Every part of the search is measured on a public benchmark, and one popular part was switched off because of it.
 
+![The web page: your documents on the left, the chat in the middle, and on the right how the answer was found](docs/page.jpg)
+
 ## Results
 
 Search quality on [SciFact](https://github.com/allenai/scifact): 5,183 scientific papers and 300 test questions marked by experts. All settings were chosen on 809 separate training questions.
@@ -85,8 +87,10 @@ docker compose up -d
 python scripts/ingest.py path\to\documents --edition v1
 python scripts/ask.py "What does the handbook say about leave?"
 
-uvicorn advanced_rag.api:app    # web API, docs at http://127.0.0.1:8000/docs
+uvicorn advanced_rag.api:app    # web page at http://127.0.0.1:8000, API docs at /docs
 ```
+
+On the web page you can add several documents, tick the ones to search, and open the exact passage behind each source number. The panel on the right shows what each of the two searches found. To try it at once, add the example document, which is this README.
 
 Each question uses 2 Gemini calls. The free limits differ by model: on 23 December 2026, `gemini-3.8-flash` stopped after 20 calls a day, while the default, `gemini-3.5-flash-lite`, finished the 100-answer test in under 6 minutes. When a limit is hit, the app waits as long as Google asks, or tells you that today's calls are used up.
 
@@ -97,7 +101,7 @@ $env:TEST_DATABASE_URL = "postgresql://rag_user:YOUR_PASSWORD@127.0.0.1:5432/adv
 pytest
 ```
 
-53 tests. They use a real database in their own schemas and need no API key. Without `TEST_DATABASE_URL`, the database tests are skipped.
+59 tests. They use a real database in their own schemas and need no API key. Without `TEST_DATABASE_URL`, the database tests are skipped.
 
 ## Measure it
 

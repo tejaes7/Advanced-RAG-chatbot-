@@ -23,7 +23,13 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool, PoolTimeout
 
 from advanced_rag.config import Settings
-from advanced_rag.schemas import ChunkRecord, DocumentMetadata, RetrievedChunk
+from advanced_rag.schemas import (
+    ChunkRecord,
+    DocumentInfo,
+    DocumentMetadata,
+    Passage,
+    RetrievedChunk,
+)
 
 LexicalMode = Literal["bm25", "any", "all"]
 
@@ -217,6 +223,35 @@ class PgVectorStore:
             ).fetchone()
         return str(row["fingerprint"]) if row else None
 
+    def list_documents(self) -> list[DocumentInfo]:
+        """Return every stored document with its number of chunks and pages, sorted by name."""
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT doc_id, source, edition, doc_type, count(*) AS chunks,
+                       nullif(count(DISTINCT page_number), 0) AS pages
+                FROM rag_chunks GROUP BY doc_id, source, edition, doc_type
+                ORDER BY source, edition
+                """
+            ).fetchall()
+        return [DocumentInfo(**row) for row in rows]
+
+    def document_passages(self, doc_id: str) -> list[Passage]:
+        """Return the pieces of one document in reading order. Empty if it isn't stored."""
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT chunk_id, chunk_index, page_number, section, text "
+                "FROM rag_chunks WHERE doc_id = %s ORDER BY chunk_index, chunk_id",
+                (doc_id,),
+            ).fetchall()
+        return [Passage(**row) for row in rows]
+
+    def delete_document(self, doc_id: str) -> bool:
+        """Remove a document with its chunks and postings. False if it isn't stored."""
+        with self.pool.connection() as conn, conn.transaction():
+            conn.execute("DELETE FROM rag_documents WHERE doc_id = %s", (doc_id,))
+            return conn.execute("DELETE FROM rag_chunks WHERE doc_id = %s", (doc_id,)).rowcount > 0
+
     def upsert_document_chunks(
         self,
         chunks: Sequence[ChunkRecord],
@@ -305,6 +340,7 @@ class PgVectorStore:
         top_k: int = 20,
         edition: str | None = None,
         source: str | None = None,
+        doc_ids: Sequence[str] | None = None,
         exact: bool = False,
         ef_search: int | None = None,
     ) -> list[RetrievedChunk]:
@@ -317,7 +353,7 @@ class PgVectorStore:
             raise ValueError(
                 f"Query embedding dim {len(query_embedding)} != store dim {self.embedding_dim}"
             )
-        where, params = _filters(edition=edition, source=source)
+        where, params = _filters(edition=edition, source=source, doc_ids=doc_ids)
         params.update(vec=Vector(query_embedding), top_k=top_k)
         sql = f"""
             SELECT {_COLUMNS}, 1 - (r.embedding <=> %(vec)s) AS vector_score, NULL AS fts_score
@@ -345,6 +381,7 @@ class PgVectorStore:
         top_k: int = 20,
         edition: str | None = None,
         source: str | None = None,
+        doc_ids: Sequence[str] | None = None,
         mode: LexicalMode = "bm25",
     ) -> list[RetrievedChunk]:
         """Return the chunks that share words with the question.
@@ -356,7 +393,7 @@ class PgVectorStore:
         cleaned = query_text.strip()
         if not cleaned:
             return []
-        where, params = _filters(edition=edition, source=source)
+        where, params = _filters(edition=edition, source=source, doc_ids=doc_ids)
         params.update(query=cleaned, top_k=top_k)
         if mode == "bm25":
             sql = self._bm25_sql(where)
@@ -409,7 +446,9 @@ class PgVectorStore:
         """
 
 
-def _filters(*, edition: str | None, source: str | None) -> tuple[str, dict[str, object]]:
+def _filters(
+    *, edition: str | None, source: str | None, doc_ids: Sequence[str] | None
+) -> tuple[str, dict[str, object]]:
     """Build the optional WHERE conditions. Values always go in as parameters, never as text."""
     clauses: list[str] = []
     params: dict[str, object] = {}
@@ -419,6 +458,9 @@ def _filters(*, edition: str | None, source: str | None) -> tuple[str, dict[str,
     if source:
         clauses.append("AND r.source = %(source)s")
         params["source"] = source
+    if doc_ids is not None:
+        clauses.append("AND r.doc_id = ANY(%(doc_ids)s)")
+        params["doc_ids"] = list(doc_ids)
     return " ".join(clauses), params
 
 

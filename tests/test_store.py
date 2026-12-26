@@ -179,3 +179,32 @@ def test_a_missing_database_gives_a_clear_message(monkeypatch: pytest.MonkeyPatc
         nobody_there.ensure_schema()
     with pytest.raises(DatabaseUnavailable, match="docker compose up -d"):
         nobody_there.search_fts("anything")
+
+
+def test_documents_are_listed_with_their_size(store: PgVectorStore) -> None:
+    assert store.list_documents() == []
+    records = [make_record("b", 0, "one"), make_record("a", 0, "two"), make_record("a", 1, "three")]
+    records += [make_record("a", 2, "four", edition="v2")]
+    for page, record in enumerate(records[1:3], start=1):
+        record.metadata.page_number = page
+    store.upsert_document_chunks(records, [[1, 0, 0, 0]] * 4)
+    found = [(d.source, d.edition, d.chunks, d.pages) for d in store.list_documents()]
+    assert found == [("a.txt", "v1", 2, 2), ("a.txt", "v2", 1, None), ("b.txt", "v1", 1, None)]
+
+
+def test_search_can_be_limited_to_chosen_documents(store: PgVectorStore) -> None:
+    _fill(store)
+    by_meaning = store.search_vector([1, 0, 0, 0], top_k=10, doc_ids=["b", "d"])
+    assert [c.doc_id for c in by_meaning] == ["b", "d"]
+    assert [c.doc_id for c in store.search_fts("postgres vector", doc_ids=["b", "d"])] == ["b"]
+    assert store.search_vector([1, 0, 0, 0], top_k=10, doc_ids=[]) == []
+
+
+def test_a_document_can_be_read_in_order_and_removed(store: PgVectorStore) -> None:
+    records = [make_record("a", 1, "second"), make_record("a", 0, "first"), make_record("b", 0, "other")]
+    store.upsert_document_chunks(records, [[1, 0, 0, 0]] * 3, fingerprints={"a": "f" * 64})
+    assert [p.text for p in store.document_passages("a")] == ["first", "second"]
+    assert store.delete_document("a") and not store.delete_document("a")
+    assert store.document_passages("a") == [] and store.document_fingerprint("a") is None
+    assert store.search_fts("first second") == []
+    assert [d.source for d in store.list_documents()] == ["b.txt"]

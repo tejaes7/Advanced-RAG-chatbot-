@@ -92,6 +92,27 @@ class IngestResult(StrictSchema):
     skipped: bool = Field(default=False, description="True when nothing had changed.")
 
 
+class DocumentInfo(StrictSchema):
+    """One stored document, for the list on the web page."""
+
+    doc_id: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    edition: str = Field(min_length=1)
+    doc_type: DocType
+    chunks: int = Field(ge=1)
+    pages: int | None = Field(default=None, ge=1, description="Pages with text. None if it has none.")
+
+
+class Passage(StrictSchema):
+    """One stored piece of a document, for reading. Neighbouring pieces share some text."""
+
+    chunk_id: str = Field(min_length=1)
+    chunk_index: int = Field(ge=0)
+    page_number: int | None = Field(default=None, ge=1)
+    section: str | None = None
+    text: str = Field(min_length=1)
+
+
 class RAGResponse(StrictSchema):
     """Final grounded response returned by the RAG pipeline."""
 

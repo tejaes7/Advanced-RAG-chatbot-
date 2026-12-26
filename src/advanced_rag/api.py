@@ -1,6 +1,6 @@
-"""Web API: upload documents, ask questions, get answers with their sources.
+"""Web page and API: upload documents, ask questions, get answers with their sources.
 
-    uvicorn advanced_rag.api:app --port 8000     then open http://127.0.0.1:8000/docs
+    uvicorn advanced_rag.api:app     page: http://127.0.0.1:8000     API: http://127.0.0.1:8000/docs
 """
 
 from __future__ import annotations
@@ -14,15 +14,21 @@ from typing import Annotated
 
 import psycopg
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from advanced_rag.ingestion.loaders import _EXTENSION_MAP
 from advanced_rag.llm_utils import LLM_ERRORS, explain
 from advanced_rag.pipeline import RAGPipeline
-from advanced_rag.schemas import IngestResult, RAGResponse
+from advanced_rag.schemas import DocumentInfo, IngestResult, Passage, RAGResponse
 
 logger = logging.getLogger(__name__)
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+STATIC = Path(__file__).parent / "static"
+# The page may only load its own files. A second wall against scripts hidden in documents.
+PAGE_HEADERS = {"Content-Security-Policy": "default-src 'self'; img-src 'self' data:"}
+EXAMPLE = Path(__file__).parents[2] / "README.md"  # the page offers it as a first document
 
 
 class AskRequest(BaseModel):
@@ -31,6 +37,7 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
     edition: str | None = Field(default=None, max_length=100)
     source: str | None = Field(default=None, max_length=300)
+    doc_ids: list[str] | None = Field(default=None, min_length=1, max_length=1000)
 
 
 def create_app(build_pipeline: Callable[[], RAGPipeline] = RAGPipeline.from_settings) -> FastAPI:
@@ -52,6 +59,16 @@ def create_app(build_pipeline: Callable[[], RAGPipeline] = RAGPipeline.from_sett
     # Plain "def" (not "async def") on purpose: search and embedding block, so FastAPI runs
     # these in worker threads and one slow question does not freeze everyone else.
 
+    @app.get("/", include_in_schema=False)
+    def page() -> FileResponse:
+        return FileResponse(STATIC / "index.html", headers=PAGE_HEADERS)
+
+    @app.get("/example", include_in_schema=False)
+    def example() -> FileResponse:
+        if not EXAMPLE.is_file():
+            raise HTTPException(404, "The example is not installed")
+        return FileResponse(EXAMPLE, media_type="text/markdown")
+
     @app.get("/health")
     def health(request: Request) -> dict[str, str]:
         try:
@@ -60,6 +77,22 @@ def create_app(build_pipeline: Callable[[], RAGPipeline] = RAGPipeline.from_sett
         except (psycopg.Error, TimeoutError) as exc:
             raise HTTPException(503, "database is not reachable") from exc
         return {"status": "ok"}
+
+    @app.get("/documents")
+    def documents(request: Request) -> list[DocumentInfo]:
+        return pipeline(request).store.list_documents()
+
+    @app.get("/documents/{doc_id}")
+    def read_document(request: Request, doc_id: str) -> list[Passage]:
+        passages = pipeline(request).store.document_passages(doc_id)
+        if not passages:
+            raise HTTPException(404, "This document is not stored")
+        return passages
+
+    @app.delete("/documents/{doc_id}", status_code=204)
+    def delete_document(request: Request, doc_id: str) -> None:
+        if not pipeline(request).store.delete_document(doc_id):
+            raise HTTPException(404, "This document is not stored")
 
     @app.post("/documents", status_code=201)
     def add_document(
@@ -86,11 +119,14 @@ def create_app(build_pipeline: Callable[[], RAGPipeline] = RAGPipeline.from_sett
     @app.post("/ask")
     def ask(request: Request, body: AskRequest) -> RAGResponse:
         try:
-            return pipeline(request).ask(body.question, edition=body.edition, source=body.source)
+            return pipeline(request).ask(
+                body.question, edition=body.edition, source=body.source, doc_ids=body.doc_ids
+            )
         except LLM_ERRORS as exc:
             logger.warning("Gemini failed: %s", exc)
             raise HTTPException(503, explain(exc)) from exc
 
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app
 
 

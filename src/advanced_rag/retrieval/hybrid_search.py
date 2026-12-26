@@ -107,6 +107,7 @@ class HybridRetriever:
         *,
         edition: str | None = None,
         source: str | None = None,
+        doc_ids: Sequence[str] | None = None,
     ) -> list[RetrievedChunk]:
         """Return the best chunks across all sub-queries."""
         queries = [q.strip() for q in subqueries if q.strip()]
@@ -118,11 +119,12 @@ class HybridRetriever:
         for query in queries:
             by_meaning = self.store.search_vector(
                 self.embedder.embed_query(query),
-                top_k=self.top_k_vector, edition=edition, source=source,
+                top_k=self.top_k_vector, edition=edition, source=source, doc_ids=doc_ids,
             )
             by_words = self.store.search_fts(
                 query,
-                top_k=self.top_k_fts, edition=edition, source=source, mode=self.lexical_mode,
+                top_k=self.top_k_fts, edition=edition, source=source, doc_ids=doc_ids,
+                mode=self.lexical_mode,
             )
             rankings += [by_meaning, by_words]
             weights += [self.weight_vector, self.weight_lexical]
