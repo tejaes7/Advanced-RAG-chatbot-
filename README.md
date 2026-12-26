@@ -4,6 +4,8 @@
 
 Ask questions about your own documents and get answers with their sources.
 
+**Try it: [advanced-rag-evmg.onrender.com](https://advanced-rag-evmg.onrender.com/)** (free server: the first visit after a break takes about a minute)
+
 It searches by meaning and by exact words at the same time, merges the two lists, and has Gemini answer from the best five pieces only. Every part of the search is measured on a public benchmark, and one popular part was switched off because of it.
 
 ![The web page: your documents on the left, the chat in the middle, and on the right how the answer was found](docs/page.jpg)
