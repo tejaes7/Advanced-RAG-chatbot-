@@ -6,6 +6,7 @@ import math
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import psycopg
 import pytest
 from conftest import make_record
 from pgvector import Vector
@@ -161,6 +162,23 @@ def test_simultaneous_first_searches_share_one_pool(
         pools = list(threads.map(lambda _: store.pool, range(8)))
     assert len(created) == 1
     assert all(pool is pools[0] for pool in pools)
+
+
+def test_search_works_after_the_database_dropped_the_connection(store: PgVectorStore) -> None:
+    """Online databases that fall asleep do this. The next question must still work."""
+    _fill(store)
+    with store.pool.connection() as conn:
+        pid = conn.execute("SELECT pg_backend_pid() AS pid").fetchone()["pid"]
+    with psycopg.connect(store._database_url) as other:
+        other.execute("SELECT pg_terminate_backend(%s)", (pid,))
+    assert store.search_fts("banana")[0].doc_id == "d"
+
+
+def test_the_default_schema_sends_no_connection_options() -> None:
+    """Poolers such as PgBouncer refuse them, and "public" needs none."""
+    url = "postgresql://nobody@localhost/none"
+    assert PgVectorStore(database_url=url, embedding_dim=4)._connect_options == {}
+    assert "mine" in PgVectorStore(database_url=url, embedding_dim=4, schema="mine")._connect_options["options"]
 
 
 def test_store_rejects_bad_input() -> None:

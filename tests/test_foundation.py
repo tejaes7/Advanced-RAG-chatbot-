@@ -33,6 +33,15 @@ def test_settings_rejects_placeholder_gemini_key() -> None:
         Settings(_env_file=None, **_valid_settings_kwargs(gemini_api_key="your_gemini_api_key_here"))
 
 
+def test_settings_need_only_the_address_and_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On a host such as Render there is no .env file, only these two variables."""
+    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:secret@db.example/app?sslmode=require")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key-not-real")
+    settings = Settings(_env_file=None)
+    assert settings.database_url.get_secret_value().endswith("sslmode=require")
+
+
 def test_settings_rejects_overlap_gte_chunk_size() -> None:
     with pytest.raises(ValidationError, match="chunk_overlap"):
         Settings(_env_file=None, **_valid_settings_kwargs(chunk_size=100, chunk_overlap=100))

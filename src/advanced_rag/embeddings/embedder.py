@@ -21,13 +21,18 @@ class LocalEmbedder:
         expected_dim: int,
         cache_dir: Path | str,
         query_prefix: str = "",
+        threads: int | None = None,
+        batch_size: int = 8,
     ) -> None:
         self.model_name = model_name
         self.expected_dim = expected_dim
         self.query_prefix = query_prefix
+        self.batch_size = batch_size
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        self._model = TextEmbedding(model_name=model_name, cache_dir=str(self.cache_dir))
+        self._model = TextEmbedding(
+            model_name=model_name, cache_dir=str(self.cache_dir), threads=threads
+        )
 
         # FastEmbed's tokenizer silently cuts text at the model's limit. Keep that limit, then
         # make a copy that never cuts, so the chunker can see when a chunk is too long.
@@ -45,6 +50,8 @@ class LocalEmbedder:
             expected_dim=settings.embedding_dim,
             cache_dir=settings.embedding_cache_dir,
             query_prefix=settings.embedding_query_prefix,
+            threads=settings.embedding_threads,
+            batch_size=settings.embedding_batch_size,
         )
 
     def count_tokens(self, text: str) -> int:
@@ -59,7 +66,7 @@ class LocalEmbedder:
             )
         return vec
 
-    def embed_documents(self, texts: Sequence[str], *, batch_size: int = 8) -> list[list[float]]:
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         """Embed many texts, in the order given.
 
         Every text in a batch is padded to the longest one. Batching texts of similar length
@@ -67,7 +74,7 @@ class LocalEmbedder:
         """
         order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
         vectors: list[list[float]] = [[] for _ in texts]
-        embedded = self._model.embed([texts[i] for i in order], batch_size=batch_size)
+        embedded = self._model.embed([texts[i] for i in order], batch_size=self.batch_size)
         for i, arr in zip(order, embedded, strict=True):
             vectors[i] = self._validate_dim(arr.tolist())
         return vectors

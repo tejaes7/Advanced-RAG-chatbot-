@@ -100,6 +100,15 @@ class PgVectorStore:
     # ------------------------------------------------------------------ connections
 
     @property
+    def _connect_options(self) -> dict[str, str]:
+        """Use our own schema, if there is one.
+
+        "public" is PostgreSQL's default, so nothing is sent for it: connection poolers such as
+        PgBouncer, which online databases put in front, refuse this option.
+        """
+        return {} if self.schema == "public" else {"options": f"-c search_path={self.schema},public"}
+
+    @property
     def pool(self) -> ConnectionPool:
         """Open the pool on first use: a new connection per query costs more than the search.
 
@@ -114,9 +123,12 @@ class PgVectorStore:
                     kwargs={
                         "connect_timeout": CONNECT_SECONDS,
                         "row_factory": dict_row,
-                        "options": f"-c search_path={self.schema},public",
+                        **self._connect_options,
                     },
                     configure=register_vector,
+                    # An online database that falls asleep drops its connections. Test each one
+                    # before use, and replace it if it is dead.
+                    check=ConnectionPool.check_connection,
                     open=True,
                 )
                 try:
@@ -198,7 +210,7 @@ class PgVectorStore:
             connection = psycopg.connect(
                 self._database_url,
                 connect_timeout=CONNECT_SECONDS,
-                options=f"-c search_path={self.schema},public",
+                **self._connect_options,
             )
         except psycopg.OperationalError as exc:
             raise DatabaseUnavailable(exc) from exc

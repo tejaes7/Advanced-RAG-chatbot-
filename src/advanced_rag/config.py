@@ -23,7 +23,7 @@ class Settings(BaseSettings):
 
     # --- PostgreSQL + pgvector ---
     postgres_user: str = "rag_user"
-    postgres_password: SecretStr
+    postgres_password: SecretStr | None = None  # for docker compose; the app itself uses DATABASE_URL
     postgres_db: str = "advanced_rag"
     postgres_host: str = "127.0.0.1"
     postgres_port: int = Field(default=5432, ge=1, le=65535)
@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     embedding_dim: int = Field(default=384, gt=0)
     embedding_cache_dir: Path = Path(".cache/fastembed")
     embedding_query_prefix: str = ""
+    embedding_threads: int | None = Field(default=None, ge=1)  # None: one per processor core
+    embedding_batch_size: int = Field(default=8, ge=1, le=256)  # smaller needs less memory
 
     # --- Retrieval & Hybrid Search ---
     # rrf_k, bm25_k1, bm25_b and weight_lexical were chosen on the 809 SciFact training questions.

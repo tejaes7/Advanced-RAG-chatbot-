@@ -94,6 +94,16 @@ On the web page you can add several documents, tick the ones to search, and open
 
 Each question uses 2 Gemini calls. The free limits differ by model: on 23 December 2026, `gemini-3.8-flash` stopped after 20 calls a day, while the default, `gemini-3.5-flash-lite`, finished the 100-answer test in under 6 minutes. When a limit is hit, the app waits as long as Google asks, or tells you that today's calls are used up.
 
+## Put it online, free
+
+`render.yaml` describes the whole setup: [Render](https://render.com) runs the app and [Neon](https://neon.com) holds the database.
+
+1. Push this repo to your GitHub.
+2. In Neon, create a project in Singapore and copy its connection string.
+3. In Render, choose New > Blueprint and this repo. Enter the connection string as `DATABASE_URL`, and your `GEMINI_API_KEY`.
+
+The app creates its own tables. With the settings in `render.yaml`, it used at most 332 MB in a test on Windows with a 15-page PDF; the free plan has 512 MB. It sleeps after 15 minutes without visitors, so the first visit then takes about a minute.
+
 ## Test it
 
 ```powershell
@@ -101,7 +111,7 @@ $env:TEST_DATABASE_URL = "postgresql://rag_user:YOUR_PASSWORD@127.0.0.1:5432/adv
 pytest
 ```
 
-59 tests. They use a real database in their own schemas and need no API key. Without `TEST_DATABASE_URL`, the database tests are skipped.
+62 tests. They use a real database in their own schemas and need no API key. Without `TEST_DATABASE_URL`, the database tests are skipped.
 
 ## Measure it
 
@@ -123,5 +133,5 @@ Vectors and replies are saved in `.cache`, so a second run is faster and a stopp
 - Each abstract is stored as one piece, so the benchmark doesn't test the splitting. 455 of the 5,183 are longer than the embedding model reads, so their endings are ignored.
 - A source shows where an answer came from. It doesn't prove that the answer is right.
 - Formulas in PDFs can get garbled when the text is extracted. A square root sign, for example, may come out as another symbol.
-- There are no user accounts. The database and the API are meant for your own computer.
+- There are no user accounts. If you put it online, anyone with the address can ask, and add or remove documents. Use only documents that may be public.
 - Uploads are processed during the request. Many large files need a queue.
